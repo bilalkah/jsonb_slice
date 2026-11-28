@@ -13,12 +13,15 @@
 /* Carries one external value and its safe read boundary through the helpers. */
 typedef struct SliceSource
 {
-	/* Raw external datum used for each slice request. */
+	/* Raw external datum used by the portable path. */
 	struct varlena *attr;
 	/* Logical byte size used to reject out-of-range requests. */
 	int32 total_size;
 	/* Test-only sum of requested slice sizes. */
 	int64 fetched_bytes;
+	Oid toastrelid;
+	Oid valueid;
+	struct SliceToastScan *scan;
 } SliceSource;
 
 /* Identifies one JSONB container inside the complete logical value. */
@@ -44,6 +47,10 @@ typedef struct ValueLocation
 } ValueLocation;
 
 extern bool slice_source_init(struct varlena *attr, SliceSource *source);
+extern void slice_source_close(SliceSource *source);
+extern struct varlena *slice_source_fetch(SliceSource *source, int64 start,
+										  int64 size);
+extern void slice_toast_init(void);
 
 /* Validate containers and locate values without fetching value payloads. */
 extern bool slice_read_container_header(SliceSource *source,

@@ -44,8 +44,6 @@
 
 #include <limits.h>
 
-#include "access/detoast.h"
-#include "access/heaptoast.h"
 #include "fmgr.h"
 #include "utils/builtins.h"
 #include "utils/fmgrprotos.h"
@@ -59,54 +57,6 @@
 
 /* A JSONB container starts with one uint32 that stores its type and count. */
 #define JSONB_CONTAINER_HEADER_SIZE ((int32)sizeof(uint32))
-
-/*
- * Read bytes [start, start + size) from the external value. Check every
- * range here so callers never trust JSONB metadata without a boundary check.
- * The returned varlena owns the bytes and must be freed by the caller.
- */
-static struct varlena *
-slice_fetch(SliceSource *source, int64 start, int64 size)
-{
-	struct varlena *slice;
-
-	if (start < 0 || size < 0 || start > source->total_size ||
-		size > source->total_size - start || size > INT_MAX)
-		return NULL;
-
-	slice = detoast_attr_slice(source->attr, (int32)start, (int32)size);
-	if (VARSIZE_ANY_EXHDR(slice) != (Size)size)
-	{
-		pfree(slice);
-		return NULL;
-	}
-	source->fetched_bytes += size;
-	return slice;
-}
-
-/* Accept only an on-disk, uncompressed external datum and record its size. */
-bool
-slice_source_init(struct varlena *attr, SliceSource *source)
-{
-	struct varatt_external toast_pointer;
-
-	/* Only external, uncompressed values can be sliced. */
-	if (!VARATT_IS_EXTERNAL_ONDISK(attr))
-		return false;
-	/* Check if the external datum is compressed. */
-	VARATT_EXTERNAL_GET_POINTER(toast_pointer, attr);
-	if (VARATT_EXTERNAL_IS_COMPRESSED(toast_pointer))
-		return false;
-
-	source->attr = attr;
-	source->total_size = VARATT_EXTERNAL_GET_EXTSIZE(toast_pointer);
-	source->fetched_bytes = 0;
-
-	/* A JSONB root needs at least its four-byte container header. */
-	if (source->total_size < JSONB_CONTAINER_HEADER_SIZE)
-		return false;
-	return true;
-}
 
 /* Read the four-byte container header and prove that its directory can fit. */
 bool
@@ -128,8 +78,8 @@ slice_read_container_header(SliceSource *source,
 		return false;
 
 	/* The first four container bytes store its type and item count. */
-	header_slice =
-		slice_fetch(source, container->start, JSONB_CONTAINER_HEADER_SIZE);
+	header_slice = slice_source_fetch(source, container->start,
+									  JSONB_CONTAINER_HEADER_SIZE);
 	if (header_slice == NULL)
 		return false;
 	memcpy(&header_value, VARDATA_ANY(header_slice),
@@ -327,7 +277,7 @@ slice_value_result(SliceSource *source, const ValueLocation *location,
 		value.val.boolean = location->type == JENTRY_ISBOOL_TRUE;
 		break;
 	case JENTRY_ISSTRING:
-		slice = slice_fetch(source, location->start, location->size);
+		slice = slice_source_fetch(source, location->start, location->size);
 		if (slice == NULL)
 			return false;
 		value.type = jbvString;
@@ -335,7 +285,7 @@ slice_value_result(SliceSource *source, const ValueLocation *location,
 		value.val.string.len = location->size;
 		break;
 	case JENTRY_ISNUMERIC:
-		slice = slice_fetch(source, location->start, location->size);
+		slice = slice_source_fetch(source, location->start, location->size);
 		if (slice == NULL ||
 			!numeric_is_valid(VARDATA_ANY(slice), location->size))
 		{
@@ -350,7 +300,7 @@ slice_value_result(SliceSource *source, const ValueLocation *location,
 	{
 		Jsonb *jsonb_result;
 
-		slice = slice_fetch(source, location->start, location->size);
+		slice = slice_source_fetch(source, location->start, location->size);
 		if (slice == NULL)
 			return false;
 		jsonb_result = palloc(VARHDRSZ + location->size);
@@ -394,7 +344,7 @@ slice_value_text_result(SliceSource *source, const ValueLocation *location,
 		*result = CStringGetTextDatum("true");
 		return true;
 	case JENTRY_ISSTRING:
-		slice = slice_fetch(source, location->start, location->size);
+		slice = slice_source_fetch(source, location->start, location->size);
 		if (slice == NULL)
 			return false;
 		*result = PointerGetDatum(
@@ -402,7 +352,7 @@ slice_value_text_result(SliceSource *source, const ValueLocation *location,
 		pfree(slice);
 		return true;
 	case JENTRY_ISNUMERIC:
-		slice = slice_fetch(source, location->start, location->size);
+		slice = slice_source_fetch(source, location->start, location->size);
 		if (slice == NULL ||
 			!numeric_is_valid(VARDATA_ANY(slice), location->size))
 		{
@@ -420,7 +370,7 @@ slice_value_text_result(SliceSource *source, const ValueLocation *location,
 	{
 		Jsonb *jsonb_result;
 
-		slice = slice_fetch(source, location->start, location->size);
+		slice = slice_source_fetch(source, location->start, location->size);
 		if (slice == NULL)
 			return false;
 		jsonb_result = palloc(VARHDRSZ + location->size);
@@ -476,7 +426,8 @@ slice_object_lookup(SliceSource *source, const ContainerLocation *container,
 	data_size = (uint32)(container_end - data_start);
 
 	/* Request only directory metadata, not key or value payloads. */
-	directory_slice = slice_fetch(source, directory_start, directory_size);
+	directory_slice =
+		slice_source_fetch(source, directory_start, directory_size);
 	if (directory_slice == NULL)
 		return false;
 	entries = (const JEntry *)VARDATA_ANY(directory_slice);
@@ -486,7 +437,7 @@ slice_object_lookup(SliceSource *source, const ContainerLocation *container,
 	/* JEntries describe keys; fetch their actual bytes for key comparison. */
 	if (keys_end > 0)
 	{
-		keys_slice = slice_fetch(source, data_start, keys_end);
+		keys_slice = slice_source_fetch(source, data_start, keys_end);
 		if (keys_slice == NULL)
 			goto done;
 		keys = VARDATA_ANY(keys_slice);
@@ -566,7 +517,8 @@ slice_array_lookup(SliceSource *source, const ContainerLocation *container,
 		return false;
 	data_size = (uint32)(container_end - data_start);
 
-	directory_slice = slice_fetch(source, directory_start, directory_size);
+	directory_slice =
+		slice_source_fetch(source, directory_start, directory_size);
 	if (directory_slice == NULL)
 		return false;
 	entries = (const JEntry *)VARDATA_ANY(directory_slice);

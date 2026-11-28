@@ -3,6 +3,7 @@ MODULE_big = jsonb_slice
 OBJS = \
 	src/jsonb_slice.o \
 	src/jsonb_slice_core.o \
+	src/jsonb_slice_toast.o \
 	src/jsonb_slice_plan.o \
 	src/jsonb_slice_plan_functions.o \
 	src/jsonb_slice_plan_relations.o \

@@ -42,6 +42,7 @@ PG_MODULE_MAGIC;
 void
 _PG_init(void)
 {
+	slice_toast_init();
 	jsonb_slice_plan_init();
 }
 
@@ -383,23 +384,22 @@ done:
 Datum
 jsonb_slice_get(PG_FUNCTION_ARGS)
 {
-	SliceSource source;
+	SliceSource source = {0};
 	ValueLocation value;
 	Datum result = (Datum)0;
 	bool found;
+	bool valid;
 
 	last_fetched_bytes = -1;
-	if (!slice_object_field(fcinfo, &source, &value, &found))
+	valid = slice_object_field(fcinfo, &source, &value, &found);
+	if (valid && found)
+		valid = slice_value_result(&source, &value, &result);
+	slice_source_close(&source);
+	if (!valid)
 		return full_lookup(fcinfo);
-	if (!found)
-	{
-		last_fetched_bytes = source.fetched_bytes;
-		PG_RETURN_NULL();
-	}
-	if (!slice_value_result(&source, &value, &result))
-		return full_lookup(fcinfo);
-
 	last_fetched_bytes = source.fetched_bytes;
+	if (!found)
+		PG_RETURN_NULL();
 	return result;
 }
 
@@ -407,25 +407,22 @@ jsonb_slice_get(PG_FUNCTION_ARGS)
 Datum
 jsonb_slice_get_text_key(PG_FUNCTION_ARGS)
 {
-	SliceSource source;
+	SliceSource source = {0};
 	ValueLocation value;
 	Datum result = (Datum)0;
 	bool found;
 	bool is_null;
+	bool valid;
 
 	last_fetched_bytes = -1;
-	if (!slice_object_field(fcinfo, &source, &value, &found))
+	valid = slice_object_field(fcinfo, &source, &value, &found);
+	if (valid && found)
+		valid = slice_value_text_result(&source, &value, &result, &is_null);
+	slice_source_close(&source);
+	if (!valid)
 		return jsonb_object_field_text(fcinfo);
-	if (!found)
-	{
-		last_fetched_bytes = source.fetched_bytes;
-		PG_RETURN_NULL();
-	}
-	if (!slice_value_text_result(&source, &value, &result, &is_null))
-		return jsonb_object_field_text(fcinfo);
-
 	last_fetched_bytes = source.fetched_bytes;
-	if (is_null)
+	if (!found || is_null)
 		PG_RETURN_NULL();
 	return result;
 }
@@ -434,23 +431,22 @@ jsonb_slice_get_text_key(PG_FUNCTION_ARGS)
 Datum
 jsonb_slice_get_index(PG_FUNCTION_ARGS)
 {
-	SliceSource source;
+	SliceSource source = {0};
 	ValueLocation value;
 	Datum result = (Datum)0;
 	bool found;
+	bool valid;
 
 	last_fetched_bytes = -1;
-	if (!slice_array_element(fcinfo, &source, &value, &found))
+	valid = slice_array_element(fcinfo, &source, &value, &found);
+	if (valid && found)
+		valid = slice_value_result(&source, &value, &result);
+	slice_source_close(&source);
+	if (!valid)
 		return jsonb_array_element(fcinfo);
-	if (!found)
-	{
-		last_fetched_bytes = source.fetched_bytes;
-		PG_RETURN_NULL();
-	}
-	if (!slice_value_result(&source, &value, &result))
-		return jsonb_array_element(fcinfo);
-
 	last_fetched_bytes = source.fetched_bytes;
+	if (!found)
+		PG_RETURN_NULL();
 	return result;
 }
 
@@ -458,25 +454,22 @@ jsonb_slice_get_index(PG_FUNCTION_ARGS)
 Datum
 jsonb_slice_get_text_index(PG_FUNCTION_ARGS)
 {
-	SliceSource source;
+	SliceSource source = {0};
 	ValueLocation value;
 	Datum result = (Datum)0;
 	bool found;
 	bool is_null;
+	bool valid;
 
 	last_fetched_bytes = -1;
-	if (!slice_array_element(fcinfo, &source, &value, &found))
+	valid = slice_array_element(fcinfo, &source, &value, &found);
+	if (valid && found)
+		valid = slice_value_text_result(&source, &value, &result, &is_null);
+	slice_source_close(&source);
+	if (!valid)
 		return jsonb_array_element_text(fcinfo);
-	if (!found)
-	{
-		last_fetched_bytes = source.fetched_bytes;
-		PG_RETURN_NULL();
-	}
-	if (!slice_value_text_result(&source, &value, &result, &is_null))
-		return jsonb_array_element_text(fcinfo);
-
 	last_fetched_bytes = source.fetched_bytes;
-	if (is_null)
+	if (!found || is_null)
 		PG_RETURN_NULL();
 	return result;
 }
@@ -485,27 +478,26 @@ jsonb_slice_get_text_index(PG_FUNCTION_ARGS)
 Datum
 jsonb_slice_path(PG_FUNCTION_ARGS)
 {
-	SliceSource source;
+	SliceSource source = {0};
 	ValueLocation value;
 	Datum result = (Datum)0;
 	bool found;
 	bool has_null_element;
+	bool valid;
 
 	last_fetched_bytes = -1;
-	if (!slice_path_argument(fcinfo, &source, &value, &found,
-							 &has_null_element))
+	valid = slice_path_argument(fcinfo, &source, &value, &found,
+								&has_null_element);
+	if (valid && found)
+		valid = slice_value_result(&source, &value, &result);
+	slice_source_close(&source);
+	if (!valid)
 		return jsonb_extract_path(fcinfo);
 	if (has_null_element)
 		PG_RETURN_NULL();
-	if (!found)
-	{
-		last_fetched_bytes = source.fetched_bytes;
-		PG_RETURN_NULL();
-	}
-	if (!slice_value_result(&source, &value, &result))
-		return jsonb_extract_path(fcinfo);
-
 	last_fetched_bytes = source.fetched_bytes;
+	if (!found)
+		PG_RETURN_NULL();
 	return result;
 }
 
@@ -513,29 +505,26 @@ jsonb_slice_path(PG_FUNCTION_ARGS)
 Datum
 jsonb_slice_path_text(PG_FUNCTION_ARGS)
 {
-	SliceSource source;
+	SliceSource source = {0};
 	ValueLocation value;
 	Datum result = (Datum)0;
 	bool found;
 	bool has_null_element;
 	bool is_null;
+	bool valid;
 
 	last_fetched_bytes = -1;
-	if (!slice_path_argument(fcinfo, &source, &value, &found,
-							 &has_null_element))
+	valid = slice_path_argument(fcinfo, &source, &value, &found,
+								&has_null_element);
+	if (valid && found)
+		valid = slice_value_text_result(&source, &value, &result, &is_null);
+	slice_source_close(&source);
+	if (!valid)
 		return jsonb_extract_path_text(fcinfo);
 	if (has_null_element)
 		PG_RETURN_NULL();
-	if (!found)
-	{
-		last_fetched_bytes = source.fetched_bytes;
-		PG_RETURN_NULL();
-	}
-	if (!slice_value_text_result(&source, &value, &result, &is_null))
-		return jsonb_extract_path_text(fcinfo);
-
 	last_fetched_bytes = source.fetched_bytes;
-	if (is_null)
+	if (!found || is_null)
 		PG_RETURN_NULL();
 	return result;
 }
