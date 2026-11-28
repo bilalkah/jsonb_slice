@@ -52,4 +52,20 @@ COPY (
     WHERE extname = 'jsonb_slice'
 ) TO STDOUT;
 
+CREATE TEMP TABLE upgrade_documents (doc jsonb);
+ALTER TABLE upgrade_documents ALTER COLUMN doc SET STORAGE EXTERNAL;
+INSERT INTO upgrade_documents VALUES (jsonb_build_object(
+    'id', 7, 'pad', repeat('x', 32768), 'target', 'found'
+));
+
+ALTER EXTENSION jsonb_slice UPDATE TO '0.6.0';
+
+COPY (
+    SELECT extversion || ':' ||
+           ((doc ~>> 'id') = (doc ->> 'id') AND
+            (doc ~>> 'target') = (doc ->> 'target'))
+    FROM pg_extension CROSS JOIN upgrade_documents
+    WHERE extname = 'jsonb_slice'
+) TO STDOUT;
+
 DROP EXTENSION jsonb_slice;
