@@ -19,10 +19,10 @@ table row -> all TOAST chunks -> complete jsonb -> one field
 This behavior is general and correct. Its cost can be high when a query needs
 one small field from a large document.
 
-## The 0.5.0 read
+## A partial read
 
-0.5.0 checks the storage form before PostgreSQL detoasts the input. The
-accessors use TOAST slices for an external, uncompressed value.
+The extension checks the storage form before PostgreSQL detoasts the input.
+The accessors can read selected parts of an external, uncompressed value.
 
 ```text
 external jsonb -> visited container directories -> selected value -> result
@@ -56,7 +56,6 @@ unchanged.
 
 ## Current result
 
-0.5.0 can read part of an external, uncompressed JSONB value for key, index,
-and path accessors. In selected regression fixtures, the requested slice sizes
-total less than the stored test value. The release makes no general
-performance claim.
+Version 0.6.0 reuses one TOAST scan per lookup on PostgreSQL 18 and 19 when
+the TOAST table uses heap storage. The release notes show how the two
+read paths performed with the data in memory. [0.6.0 benchmark](releases/0.6.0.md)

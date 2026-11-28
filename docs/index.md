@@ -1,14 +1,14 @@
 # Read selected JSONB data with TOAST slices
 
-<span class="release-mark">0.5.0 · optional transparent access</span>
+<span class="release-mark">0.6.0 · one TOAST scan per lookup</span>
 
-`jsonb_slice` is a PostgreSQL extension experiment. Version 0.5.0 can read an
+`jsonb_slice` is a PostgreSQL extension experiment. It can read an
 object key, an array index, or a nested path. Each read can return JSONB or SQL
 text. Its result rules match PostgreSQL's built-in JSONB operators.
 
-The extension uses TOAST slices when the input is external and uncompressed.
-It follows the required object and array containers and reads the selected
-value. Inline and compressed inputs use PostgreSQL's complete-value functions.
+The extension reads selected parts of an external, uncompressed value.
+On PostgreSQL 18 and 19, it can reuse one TOAST scan per lookup.
+Inline and compressed inputs use PostgreSQL's complete-value functions.
 
 <div class="doc-grid" markdown>
 
@@ -60,7 +60,7 @@ branches, and subplans. Calls outside this scope stay unchanged.
 | `jsonb_slice_path(jsonb, text[])` | `jsonb ~#> text[]` | `jsonb #> text[]` |
 | `jsonb_slice_path_text(jsonb, text[])` | `jsonb ~#>> text[]` | `jsonb #>> text[]` |
 
-## What 0.5.0 contains
+## What 0.6.0 contains
 
 - six accessor signatures for key, index, and path reads;
 - six operator signatures that call those accessors;
@@ -68,7 +68,8 @@ branches, and subplans. Calls outside this scope stay unchanged.
 - a complete-value fallback for unsupported storage forms;
 - optional transparent replacement of built-in accessors in supported plan
   expressions;
-- fresh-install and 0.4.0 upgrade scripts;
+- one TOAST scan per lookup on supported tables;
+- fresh-install and 0.5.0 upgrade scripts;
 - focused regression tests for functions, operators, storage, planning, and
   upgrades;
 - versioned documentation and release automation.
@@ -80,11 +81,11 @@ branches, and subplans. Calls outside this scope stay unchanged.
 - The final selected value is read completely.
 - Transparent mode requires the library before query planning.
 - Unsupported plan-expression locations keep the built-in accessor.
-- The release has no benchmark result or production support promise.
+- The benchmark measures synthetic documents with the data already in memory.
 
 !!! warning "Experimental work"
     Install this version only in a test database. This release makes no
     general performance claim.
 
-[Install 0.5.0](getting-started.md){ .md-button .md-button--primary }
-[Read the 0.5.0 notes](releases/0.5.0.md){ .md-button .md-button--primary }
+[Install 0.6.0](getting-started.md){ .md-button .md-button--primary }
+[Read the 0.6.0 notes](releases/0.6.0.md){ .md-button .md-button--primary }

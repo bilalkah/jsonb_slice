@@ -10,6 +10,8 @@ copyright: Copyright &copy; 2026 Bilal Kahraman. PostgreSQL License.
 
 docs_dir: docs
 site_dir: site
+exclude_docs: |
+  /assets/toast-read-warm.tsv
 
 theme:
   name: material
@@ -79,7 +81,7 @@ extra:
 
 nav:
   - Start: index.md
-  - Install 0.5.0: getting-started.md
+  - Install 0.6.0: getting-started.md
   - The experiment:
       - Problem: problem.md
       - JSONB container layout: jsonb-layout.md
@@ -87,6 +89,7 @@ nav:
       - Repository map: repository-map.md
       - Terms: terms.md
   - Releases:
+      - 0.6.0: releases/0.6.0.md
       - 0.5.0: releases/0.5.0.md
       - 0.4.0: releases/0.4.0.md
       - 0.3.0: releases/0.3.0.md

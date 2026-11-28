@@ -11,12 +11,15 @@ find and return the requested field.
 
 ## Current release
 
-`0.5.0` provides key, index, and path accessors. Each accessor can return JSONB
+Version 0.6.0 reuses one TOAST index scan per lookup on PostgreSQL 18
+and 19. Read the [release notes](docs/releases/0.6.0.md) for the benchmark.
+
+The extension provides key, index, and path accessors. Each accessor can return JSONB
 or SQL text. The result rules match PostgreSQL's `->`, `->>`, `#>`, and `#>>`
 operators. The release also provides `~>`, `~>>`, `~#>`, and `~#>>` as explicit
 entry points to the extension.
 
-This release adds an optional transparent mode. In supported plan expressions,
+Transparent mode is optional. In supported plan expressions,
 the mode can route PostgreSQL's six built-in JSONB accessors through the
 matching `jsonb_slice` function. The SQL text and PostgreSQL's selected plan do
 not change. The mode is off by default.
@@ -27,7 +30,7 @@ selected value. Other storage forms use PostgreSQL's complete-value functions.
 This release makes no general performance claim.
 
 Read the [versioned documentation](https://bilalkah.github.io/jsonb_slice/)
-or the [0.5.0 release](https://github.com/bilalkah/jsonb_slice/releases/tag/v0.5.0).
+or the [0.6.0 release](https://github.com/bilalkah/jsonb_slice/releases/tag/v0.6.0).
 
 ## Repository map
 
@@ -37,14 +40,14 @@ or the [0.5.0 release](https://github.com/bilalkah/jsonb_slice/releases/tag/v0.5
 | `Makefile` | PostgreSQL extension build and regression entry point |
 | `jsonb_slice.control` | Extension identity and default version |
 | `src/` | SQL entry points, the partial reader, and transparent-plan support |
-| `sql/` | Installation and upgrade scripts for versions 0.1.0 through 0.5.0 |
+| `sql/` | Installation and upgrade scripts for versions 0.1.0 through 0.6.0 |
 | `docs/` | Versioned public documentation |
 | `test/` | Installation, accessor, storage, planner, and upgrade tests |
 | `landing/` | Documentation version index |
-| `scripts/` | Versioned documentation build |
+| `scripts/` | Versioned documentation build and benchmark runner |
 | `.github/workflows/` | Package checks, GitHub Releases, and Pages deployment |
 
-## Install 0.5.0
+## Install 0.6.0
 
 Install PostgreSQL development files first. Then run:
 
@@ -64,7 +67,7 @@ FROM pg_extension
 WHERE extname = 'jsonb_slice';
 ```
 
-The result identifies version `0.5.0`.
+The result identifies version `0.6.0`.
 
 Read one top-level object field as JSONB:
 
@@ -144,8 +147,8 @@ python scripts/build_pages.py --include-worktree --output _site
 ## Project status
 
 This project is an experiment and a study. Do not use this release in a
-production database. Version 0.5.0 supports an extension upgrade from 0.4.0.
+production database. Version 0.6.0 supports an extension upgrade from 0.5.0.
 PostgreSQL can apply the earlier upgrade scripts in order when an older
-installed version must reach 0.5.0.
+installed version must reach 0.6.0.
 
 The project uses the [PostgreSQL License](LICENSE).

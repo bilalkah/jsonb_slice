@@ -1,6 +1,6 @@
-# Install 0.5.0
+# Install 0.6.0
 
-0.5.0 is a PostgreSQL C extension. It provides key, index, and path accessors
+jsonb_slice is a PostgreSQL C extension. It provides key, index, and path accessors
 with JSONB and text results. It also provides an optional transparent mode for
 supported built-in accessor expressions.
 
@@ -40,19 +40,18 @@ FROM pg_extension
 WHERE extname = 'jsonb_slice';
 ```
 
-The version must be `0.5.0`. The extension is relocatable.
+The version must be `0.6.0`. The extension is relocatable.
 
-## Upgrade from 0.4.0
+## Upgrade from 0.5.0
 
-Install the 0.5.0 files. Then run:
+Install the 0.6.0 files. Start a new database session and run the upgrade.
 
 ```sql
-ALTER EXTENSION jsonb_slice UPDATE TO '0.5.0';
+ALTER EXTENSION jsonb_slice UPDATE TO '0.6.0';
 ```
 
-The upgrade keeps the existing function and operator signatures. It updates
-the extension version and makes the new library behavior available. It does
-not change stored JSONB values.
+The upgrade keeps the existing function and operator signatures. New sessions
+load the updated library. Existing sessions can reconnect to use it.
 
 ## Read by key
 
@@ -188,11 +187,20 @@ make installcheck PG_CONFIG=/path/to/pg_config
 
 The tests check a fresh installation, all six accessor signatures, all six
 operator signatures, transparent replacement, storage fallbacks, extension
-removal, and upgrades from 0.1.0 through 0.5.0.
+removal, and upgrades from 0.1.0 through 0.6.0.
 
 ## Current boundary
 
-0.5.0 uses TOAST slices for an external, uncompressed JSONB value. It reads
-the directory of each visited container, the required object key bytes, and
-the final selected value. Inline or compressed input uses PostgreSQL's
-complete-value functions. This release makes no general performance claim.
+The reader fetches selected parts of external, uncompressed values. On
+PostgreSQL 18 and 19, it uses one TOAST scan per lookup when the TOAST table
+uses heap storage. It uses portable slices for other supported external,
+uncompressed values. Inline and compressed inputs use PostgreSQL's
+complete-value functions.
+
+To select portable slices in one session, load the library and set the
+fetch path.
+
+```sql
+LOAD 'jsonb_slice';
+SET jsonb_slice.fetch_path = 'portable';
+```
