@@ -119,7 +119,12 @@ jobs:
             "$TAG"
           sha256sum "$archive" > "$checksum"
 
-          cp "$NOTES" "$body"
+          tagged_docs="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/docs"
+          versioned_site="https://bilalkah.github.io/jsonb_slice/$VERSION"
+          sed -E \
+            -e "s@\]\(\.\./assets/@]($tagged_docs/assets/@g" \
+            -e "s@\]\(\.\./([a-z0-9-]+)\.md\)@]($versioned_site/\1/)@g" \
+            "$NOTES" > "$body"
           printf '\n---\n\n' >> "$body"
           printf 'Source commit: [`%s`](https://github.com/%s/commit/%s)\n\n' \
             "$SOURCE_COMMIT" "$GITHUB_REPOSITORY" "$SOURCE_COMMIT" >> "$body"
